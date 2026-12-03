@@ -28,6 +28,13 @@
   th{color:var(--muted);text-align:left;font-weight:500;padding:5px 6px;border-bottom:1px solid var(--border);white-space:nowrap}
   td{padding:6px;border-bottom:1px solid #1f2635;vertical-align:top}
   tr:last-child td{border-bottom:none}
+  /* 关键位表布局：固定列宽，位置列加宽，状态标签允许换行不再挤压 */
+  #levels-table{table-layout:fixed}
+  #levels-table th:nth-child(1),#levels-table td:nth-child(1){width:37%}
+  #levels-table th:nth-child(2),#levels-table td:nth-child(2){width:17%}
+  #levels-table th:nth-child(3),#levels-table td:nth-child(3){width:46%}
+  #levels-table td:nth-child(1){font-size:12px}
+  #levels-table td .tag{white-space:normal;line-height:1.5;display:block}
   .tag{display:inline-block;padding:1px 7px;border-radius:9px;font-size:11px;white-space:nowrap}
   .tag-broken{background:rgba(255,82,82,.15);color:var(--danger)}
   .tag-zone{background:rgba(229,165,10,.15);color:var(--warn)}
@@ -87,7 +94,7 @@
   <!-- 关键位表 -->
   <div class="card">
     <h2>关键位与状态（<span id="levels-title-date">加载中</span>）</h2>
-    <table>
+    <table id="levels-table">
       <tr><th>位置</th><th>价位</th><th>状态</th></tr>
       <tbody id="levels-body"></tbody>
     </table>
@@ -228,6 +235,10 @@ function renderQuotes(){
   document.getElementById('quote-cards').innerHTML =
     quoteCard(d.gold) + quoteCard(d.silver) +
     `<p class="note">美元指数 ${fmtNum(d.dxy && d.dxy.price)} · WTI ${fmtNum(d.wti && d.wti.price)} · 布伦特 ${fmtNum(d.brent && d.brent.price)}</p>`;
+  // 同步更新图表上的实时金价线
+  if(window.__livePriceLine && d.gold && d.gold.price){
+    window.__livePriceLine.applyOptions({price: d.gold.price, title: '现价 ' + d.gold.price});
+  }
 }
 async function refreshQuotes(){
   await loadQuotesOnce();
@@ -266,12 +277,20 @@ setInterval(refreshQuotes, 10000);
       {price: 3750, color: '#ff5252', title: '3750 深度调整'},
       {price: 3700, color: '#ff5252', title: '3700 整数关口'},
       {price: 3650, color: '#e5a50a', title: '3650 底沿'},
-      {price: 3600, color: '#ff5252', title: '3600 整数关口'},
       {price: 3400, color: '#e5a50a', title: '3400 核心底沿'},
     ];
     levels.forEach(l => candles.createPriceLine({
       price: l.price, color: l.color, lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: l.title,
     }));
+    // 实时金价线：青色实线（区别于红/金色关键位虚线），随10秒行情更新
+    const lastClose = weekly.length ? weekly[weekly.length-1].close : 0;
+    const liveLine = candles.createPriceLine({
+      price: lastClose, color: '#26c6da', lineWidth: 2, lineStyle: 0,
+      axisLabelVisible: true, title: '现价',
+    });
+    window.__livePriceLine = liveLine;
+    document.getElementById('chart-legend').insertAdjacentHTML('beforeend',
+      '<span><i style="background:#26c6da"></i>实时金价线（随行情每10秒更新）</span>');
     chart.timeScale().fitContent();
     document.getElementById('kline-updated').textContent = '周线数据构建于 ' + j.updated;
   }catch(e){
