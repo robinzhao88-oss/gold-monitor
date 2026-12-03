@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>全球宏观与黄金实时监控台（静态版）</title>
+<script src="./lightweight-charts.standalone.production.js"></script>
+<style>
+  :root{
+    --bg:#0e1117; --panel:#161b26; --panel2:#1c2230; --border:#2a3244;
+    --text:#e6e9f0; --muted:#8b93a7; --up:#ef5350; --down:#26a69a;
+    --gold:#d4af37; --warn:#e5a50a; --danger:#ff5252; --ok:#4caf7d;
+  }
+  *{margin:0;padding:0;box-sizing:border-box}
+  body{background:var(--bg);color:var(--text);font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;padding:14px;max-width:1400px;margin:0 auto}
+  header{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:12px}
+  h1{font-size:20px;color:var(--gold);letter-spacing:.5px}
+  h1 small{font-size:12px;color:var(--muted);font-weight:normal;margin-left:8px}
+  .live-dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--up);margin-right:6px;animation:pulse 1.5s infinite}
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:.3}}
+  .meta{font-size:12px;color:var(--muted)}
+  .grid{display:grid;grid-template-columns:2fr 1fr;gap:12px}
+  .card{background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:12px;overflow:hidden}
+  .card h2{font-size:13px;color:var(--muted);font-weight:600;margin-bottom:8px;letter-spacing:.5px}
+  .full{grid-column:1/-1}
+  @media(max-width:900px){.grid{grid-template-columns:1fr}}
+  table{width:100%;border-collapse:collapse;font-size:12.5px}
+  th{color:var(--muted);text-align:left;font-weight:500;padding:5px 6px;border-bottom:1px solid var(--border);white-space:nowrap}
+  td{padding:6px;border-bottom:1px solid #1f2635;vertical-align:top}
+  tr:last-child td{border-bottom:none}
+  .tag{display:inline-block;padding:1px 7px;border-radius:9px;font-size:11px;white-space:nowrap}
+  .tag-broken{background:rgba(255,82,82,.15);color:var(--danger)}
+  .tag-zone{background:rgba(229,165,10,.15);color:var(--warn)}
+  .tag-ok{background:rgba(76,175,125,.15);color:var(--ok)}
+  .tag-info{background:rgba(139,147,167,.15);color:var(--muted)}
+  .lv{font-weight:700;color:var(--gold)}
+  .signal-on{color:var(--danger);font-weight:600}
+  .signal-pending{color:var(--warn)}
+  .scenario{display:flex;gap:6px;align-items:center;margin:5px 0;font-size:12.5px}
+  .scenario .bar{flex:1;height:8px;border-radius:4px;background:#252c3d;overflow:hidden}
+  .scenario .bar i{display:block;height:100%;border-radius:4px}
+  .note{font-size:11.5px;color:var(--muted);line-height:1.7}
+  .note b{color:var(--text)}
+  ul.tight{list-style:none;font-size:12.5px;line-height:1.8}
+  ul.tight li::before{content:"▸ ";color:var(--gold)}
+  .updated{font-size:11px;color:var(--muted);text-align:right;margin-top:6px}
+  a{color:#6ea8ff;text-decoration:none}
+  #quote-bar{font-size:13px;line-height:2}
+  .up{color:var(--up)} .down{color:var(--down)}
+  #chart{height:520px}
+  .qcard{display:flex;flex-direction:column;gap:2px;padding:10px 12px;background:var(--panel2);border-radius:8px;margin-bottom:8px}
+  .qcard .n{font-size:12px;color:var(--muted)}
+  .qcard .p{font-size:22px;font-weight:700}
+  .qcard .s{font-size:12px;color:var(--muted)}
+  .legend{display:flex;flex-wrap:wrap;gap:10px;font-size:11.5px;color:var(--muted);margin-top:6px}
+  .legend i{display:inline-block;width:14px;height:3px;border-radius:2px;margin-right:4px;vertical-align:middle}
+</style>
+</head>
+<body>
+
+<header>
+  <h1><span class="live-dot"></span>全球宏观与黄金实时监控台 <small id="framework-note">分析结论加载中…</small></h1>
+  <div class="meta">静态托管版 · 报价直连腾讯行情每10秒刷新 · 分析结论随每日日报同步（GitHub Pages）</div>
+</header>
+
+<!-- 实时行情条 -->
+<div class="card full" style="padding:8px 14px">
+  <div id="quote-bar">行情加载中…</div>
+</div>
+
+<div class="grid">
+
+  <!-- K线主图 -->
+  <div class="card" style="grid-row:span 2">
+    <h2>现货黄金 XAU/USD · 周线 + 100周均线 + 框架关键位（K线数据随每日构建更新）</h2>
+    <div id="chart"></div>
+    <div class="legend" id="chart-legend"></div>
+    <div class="updated" id="kline-updated"></div>
+  </div>
+
+  <!-- 实时报价卡 -->
+  <div class="card">
+    <h2>实时报价</h2>
+    <div id="quote-cards">加载中…</div>
+  </div>
+
+  <!-- 关键位表 -->
+  <div class="card">
+    <h2>关键位与状态（<span id="levels-title-date">加载中</span>）</h2>
+    <table>
+      <tr><th>位置</th><th>价位</th><th>状态</th></tr>
+      <tbody id="levels-body"></tbody>
+    </table>
+    <div class="updated" id="levels-updated"></div>
+  </div>
+
+  <!-- 三信号 -->
+  <div class="card">
+    <h2>底部三信号（每日更新，截至 <span id="signals-date">加载中</span>）</h2>
+    <table>
+      <tr><th>信号</th><th>当前</th><th>临界条件</th></tr>
+      <tbody id="signals-body"></tbody>
+    </table>
+    <p class="note" id="signals-note" style="margin-top:8px"></p>
+  </div>
+
+  <!-- 三情景 -->
+  <div class="card">
+    <h2>三情景概率（<span id="scenarios-date">加载中</span> 刷新）</h2>
+    <div id="scenarios-body"></div>
+    <p class="note" id="scenarios-note" style="margin-top:8px"></p>
+  </div>
+
+  <!-- 预警与节点 -->
+  <div class="card">
+    <h2>预警条件与日程</h2>
+    <ul class="tight" id="alerts-body"></ul>
+  </div>
+
+</div>
+
+<p class="note" id="footer-note" style="margin-top:12px">说明加载中…</p>
+
+<script>
+// ============ 分析结论（state.json 静态文件，随每日日报更新后推送） ============
+function esc(s){return String(s==null?'':s)}
+async function loadState(){
+  try{
+    const r = await fetch('./state.json?r='+Date.now());
+    const s = await r.json();
+    const shortDate = s.asOf ? s.asOf.slice(5) : '';
+    document.getElementById('framework-note').textContent =
+      `基于 ${esc(s.frameworkBase)} 分析框架 · 随 ${esc(s.asOf)} 日报更新`;
+    document.getElementById('chart-legend').innerHTML =
+      (s.legend||[]).map(x=>`<span><i style="background:${esc(x.color)}"></i>${esc(x.text)}</span>`).join('');
+    document.getElementById('levels-title-date').textContent = esc(shortDate)+' 更新';
+    document.getElementById('levels-body').innerHTML =
+      (s.keyLevels||[]).map(x=>`<tr><td>${x.position}</td><td class="lv">${esc(x.price)}</td><td><span class="tag ${esc(x.tag)}">${esc(x.status)}</span></td></tr>`).join('');
+    document.getElementById('levels-updated').textContent = esc(s.levelsUpdated||'');
+    document.getElementById('signals-date').textContent = esc(shortDate);
+    document.getElementById('signals-body').innerHTML =
+      (s.signals||[]).map(x=>`<tr><td>${esc(x.name)}</td><td class="${esc(x.cls)}">${esc(x.current)}</td><td>${esc(x.threshold)}</td></tr>`).join('');
+    document.getElementById('signals-note').textContent = esc(s.signalsNote||'');
+    document.getElementById('scenarios-date').textContent = esc(shortDate);
+    document.getElementById('scenarios-body').innerHTML =
+      (s.scenarios||[]).map(x=>{
+        const d = x.delta>0?'+'+x.delta:(x.delta<0?String(x.delta):'持平');
+        return `<div class="scenario"><span style="width:150px">${esc(x.name)}</span><div class="bar"><i style="width:${x.pct}%;background:${esc(x.color)}"></i></div><b>${x.pct}%</b><span class="tag tag-info" style="margin-left:4px">${d}</span></div>`;
+      }).join('');
+    document.getElementById('scenarios-note').textContent = esc(s.scenariosNote||'');
+    document.getElementById('alerts-body').innerHTML =
+      (s.alerts||[]).map(x=>`<li>${x}</li>`).join('');
+    document.getElementById('footer-note').textContent = esc(s.footer||'');
+  }catch(e){
+    console.warn('分析数据加载失败：'+e.message);
+  }
+}
+loadState();
+setInterval(loadState, 60000);
+
+// ============ 实时报价：腾讯行情 JSONP 直连（无 CORS 限制，每10秒） ============
+function fmtNum(v){return v==null?'--':v}
+function hfQuote(raw){
+  // 腾讯 hf_ 字段: 0现价 2今开 4最高 5最低 6时间 7昨收 12日期 13名称
+  const f = raw.split(',');
+  if(f.length < 14) return null;
+  const price = parseFloat(f[0]), prev = parseFloat(f[7]);
+  if(!price) return null;
+  const q = {name: f[13], price: price, high: f[4], low: f[5], time: f[6]+' '+f[12]};
+  if(prev){
+    const chg = Math.round((price - prev)*100)/100;
+    q.prev = prev; q.chg = chg;
+    q.chg_pct = Math.round((price - prev)/prev*10000)/100;
+  }
+  return q;
+}
+function dxyQuote(raw){
+  // whUSDX 以~分隔: 3现价 11涨跌额 12涨跌幅
+  const f = raw.split('~');
+  if(f.length < 13) return null;
+  const price = parseFloat(f[3]);
+  if(!price) return null;
+  return {name: '美元指数', price: price, chg: parseFloat(f[11]), chg_pct: parseFloat(f[12]), time: f[5]};
+}
+function loadQuotesOnce(){
+  return new Promise(resolve=>{
+    const s = document.createElement('script');
+    s.src = 'https://qt.gtimg.cn/q=hf_XAU,hf_XAG,hf_CL,hf_OIL,whUSDX&r=' + Date.now();
+    s.onload = ()=>{ s.remove(); resolve(null); };
+    s.onerror = ()=>{ s.remove(); resolve(new Error('network')); };
+    document.head.appendChild(s);
+  });
+}
+function renderQuotes(){
+  const d = {
+    gold: hfQuote(window.v_hf_XAU||''),
+    silver: hfQuote(window.v_hf_XAG||''),
+    wti: hfQuote(window.v_hf_CL||''),
+    brent: hfQuote(window.v_hf_OIL||''),
+    dxy: dxyQuote(window.v_whUSDX||''),
+  };
+  if(!d.gold){ document.getElementById('quote-bar').innerHTML = '<span style="color:#8b93a7;font-size:12px">行情暂不可用，10秒后自动重试</span>'; return; }
+  let bar = '';
+  for(const k of ['gold','silver','dxy','wti','brent']){
+    const q = d[k]; if(!q) continue;
+    let seg = `<span style="margin-right:24px"><b>${q.name}</b> <b style="font-size:16px">${fmtNum(q.price)}</b>`;
+    if(q.chg !== undefined){
+      const cls = q.chg >= 0 ? 'up' : 'down';
+      seg += ` <span class="${cls}">${q.chg>=0?'▲':'▼'} ${Math.abs(q.chg)}（${q.chg_pct}%）</span>`;
+    }
+    seg += ` <span style="color:#8b93a7;font-size:11px">${q.time||''}</span></span>`;
+    bar += seg;
+  }
+  bar += '<span style="font-size:11px;color:#8b93a7">来源：腾讯行情(JSONP直连) · 每10秒刷新</span>';
+  document.getElementById('quote-bar').innerHTML = bar;
+  function quoteCard(q){
+    if(!q) return '';
+    let s = `<div class="qcard"><span class="n">${q.name}</span><span class="p">${fmtNum(q.price)}`;
+    if(q.chg !== undefined){
+      const cls = q.chg >= 0 ? 'up' : 'down';
+      s += ` <span class="${cls}" style="font-size:14px">${q.chg>=0?'▲':'▼'} ${Math.abs(q.chg)}（${q.chg_pct}%）</span>`;
+    }
+    s += `</span><span class="s">`;
+    if(q.high) s += `高 ${q.high} · 低 ${q.low} · `;
+    s += `${q.time || ''}</span></div>`;
+    return s;
+  }
+  document.getElementById('quote-cards').innerHTML =
+    quoteCard(d.gold) + quoteCard(d.silver) +
+    `<p class="note">美元指数 ${fmtNum(d.dxy && d.dxy.price)} · WTI ${fmtNum(d.wti && d.wti.price)} · 布伦特 ${fmtNum(d.brent && d.brent.price)}</p>`;
+}
+async function refreshQuotes(){
+  await loadQuotesOnce();
+  renderQuotes();
+}
+refreshQuotes();
+setInterval(refreshQuotes, 10000);
+
+// ============ 周线K线图（kline.json 随每日构建更新） ============
+(async function drawChart(){
+  try{
+    const r = await fetch('./kline.json?r='+Date.now());
+    const j = await r.json();
+    const weekly = j.weekly, ma100 = j.ma100;
+
+    const chart = LightweightCharts.createChart(document.getElementById('chart'), {
+      layout: {background: {color: '#161b26'}, textColor: '#8b93a7', fontSize: 11},
+      grid: {vertLines: {color: '#1f2635'}, horzLines: {color: '#1f2635'}},
+      rightPriceScale: {borderColor: '#2a3244'},
+      timeScale: {borderColor: '#2a3244', timeVisible: false},
+      crosshair: {mode: 0},
+    });
+    const candles = chart.addCandlestickSeries({
+      upColor: '#ef5350', downColor: '#26a69a', borderVisible: false,
+      wickUpColor: '#ef5350', wickDownColor: '#26a69a',
+    });
+    candles.setData(weekly);
+
+    if(ma100 && ma100.length){
+      const maSeries = chart.addLineSeries({color: '#d4af37', lineWidth: 2, priceLineVisible: false, lastValueVisible: true, title: 'MA100周'});
+      maSeries.setData(ma100);
+    }
+    const levels = [
+      {price: 3869, color: '#ff5252', title: '3869 100周均线'},
+      {price: 3850, color: '#ff5252', title: '3850 第一支撑'},
+      {price: 3750, color: '#ff5252', title: '3750 深度调整'},
+      {price: 3700, color: '#ff5252', title: '3700 整数关口'},
+      {price: 3650, color: '#e5a50a', title: '3650 底沿'},
+      {price: 3600, color: '#ff5252', title: '3600 整数关口'},
+      {price: 3400, color: '#e5a50a', title: '3400 核心底沿'},
+    ];
+    levels.forEach(l => candles.createPriceLine({
+      price: l.price, color: l.color, lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: l.title,
+    }));
+    chart.timeScale().fitContent();
+    document.getElementById('kline-updated').textContent = '周线数据构建于 ' + j.updated;
+  }catch(e){
+    document.getElementById('chart').innerHTML = '<p class="note" style="padding:20px">图表加载失败：'+e.message+'，稍后刷新重试。</p>';
+  }
+})();
+</script>
+
+</body>
+</html>
